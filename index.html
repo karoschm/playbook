@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handball Spielzüge</title>
+<meta name="claude:search" content="Animiertes Handball-Taktikboard: eine Spielfeldhälfte mit Tor, 6- und 9-Meter-Linie, auf der Angriffsspieler und Ball einen Spielzug ablaufen, wahlweise flüssig mit Pässen in den Lauf oder Schritt für Schritt mit eingezeichneten Lauf- und Passwegen. Mit Zeitleiste, Abspielen, Pause, Schritt vor und zurück und einer Liste der Schritte. Ähnlich einem Trainer-Taktikbrett oder Spielzug-Animator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f2a3f;--ink:#f2f6fa;--mute:#a9bccb;--floor:#1d5c8c;--zone:#f0a43a;--att:#e5484d;--ball:#ffd23f;--card:#163a56}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:720px;margin:0 auto;padding:18px 16px 8px;display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(32px,8vw,48px)}
+header p{margin:2px 0 0;color:var(--mute);font-size:15px}
+#play{background:var(--card);border:1px solid #2c5878;border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+</style>
+<header>
+  <div><h1 id="title">Leer links</h1><p>Angriff gegen das Tor oben</p></div>
+  <label><span hidden>Spielzug</span><select id="play" aria-label="Spielzug wählen"></select></label>
+</header>
+
+<style>
+main{max-width:720px;margin:0 auto;padding:0 16px 32px}
+.court{background:var(--floor);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px #0006}
+#svg{display:block;width:100%;height:auto;max-height:62vh;margin:0 auto;touch-action:manipulation}
+.now{display:flex;gap:12px;align-items:center;margin:14px 0 10px;min-height:56px}
+.now b{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ball);color:#1b1b1b;display:grid;place-items:center;font:700 22px "Barlow Condensed",sans-serif}
+.now span{font-size:18px;font-weight:500}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ctl button{min-height:48px;border-radius:10px;border:1px solid #2c5878;background:var(--card);font-weight:600;cursor:pointer}
+.ctl button.main{background:var(--att);border-color:var(--att)}
+.ctl button:disabled{opacity:.4;cursor:default}
+.speed{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--mute);font-size:15px;flex-wrap:wrap}
+.speed button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #2c5878;background:transparent;cursor:pointer}
+.speed button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ol{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:6px}
+ol button{width:100%;text-align:start;display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:48px;border-radius:10px;border:1px solid transparent;background:#ffffff0d;cursor:pointer}
+ol button i{font-style:normal;flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;font-weight:600;font-size:14px}
+ol button.on{border-color:var(--ball);background:#ffd23f1a}
+ol button.on i{background:var(--ball);border-color:var(--ball);color:#1b1b1b}
+ol button.done i{background:var(--mute);border-color:var(--mute);color:var(--bg)}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--card);border-radius:12px;margin-bottom:12px}
+.mode button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer;color:var(--mute)}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#scrub{width:100%;margin:0 0 12px;accent-color:var(--ball);height:28px}
+.key{margin-top:16px;color:var(--mute);font-size:14px;display:flex;gap:16px;flex-wrap:wrap}
+.key svg{vertical-align:middle;margin-inline-end:6px}
+</style>
+<main>
+  <div class="mode" role="group" aria-label="Darstellung">
+    <button id="mFlow" aria-pressed="true">Flüssig</button>
+    <button id="mStep" aria-pressed="false">Schritte</button>
+  </div>
+  <div class="court"><svg id="svg" viewBox="-1.5 -2.5 23 23.5" role="img" aria-label="Handballfeld mit animiertem Spielzug"></svg></div>
+  <div class="now" aria-live="polite"><b id="num">1</b><span id="txt"></span></div>
+  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Zeitleiste">
+  <div class="ctl">
+    <button id="restart" aria-label="Von vorn">⟲ Neu</button>
+    <button id="prev" aria-label="Schritt zurück">◀ Zurück</button>
+    <button id="toggle" class="main" aria-label="Abspielen">▶ Play</button>
+    <button id="next" aria-label="Nächster Schritt">Weiter ▶</button>
+  </div>
+  <div class="speed">Tempo
+    <button data-s="0.5" aria-pressed="false">langsam</button>
+    <button data-s="1" aria-pressed="true">normal</button>
+    <button data-s="1.6" aria-pressed="false">schnell</button>
+  </div>
+  <ol id="steps"></ol>
+  <div class="key" id="key">
+    <span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/></svg>Laufweg</span>
+    <span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="#ffd23f" stroke-width="2" stroke-dasharray="1.5 4" stroke-linecap="round"/></svg>Pass</span>
+  </div>
+</main>
+
+<script>
+{
+/* Koordinaten in Metern: x 0–20 (Seitenlinie links → rechts aus Sicht des Angriffs), y = Abstand zur Torlinie.
+   Pfade: 1 Punkt = gerade, 2 Punkte = Kurve (Kontrollpunkt, Ziel), 3 Punkte = weiche Kurve (2 Kontrollpunkte, Ziel). */
+const PLAYS=[{
+  name:'Leer links',
+  /* Abwehr 6:0, Nummern 1–6 von links nach rechts */
+  start:{D1:[2.8,3.4],D2:[5.4,7.0],D3:[8.6,7.4],D4:[11.6,7.3],D5:[14.6,7.0],D6:[17.2,3.4],
+         LA:[1.2,1.6],RL:[4.6,10.2],RM:[10,11.2],RR:[15.4,10.2],RA:[18.8,1.6],KM:[10,6.6]},
+  ball:'RL',
+  steps:[
+    {text:'Ball kommt von der linken Seite: RL spielt zu RM',dur:1.5,pass:['RL','RM']},
+    {text:'Pass von RM zu RR',dur:1.4,pass:['RM','RR']},
+    {text:'RL kommt hintenrum auf die Mitte, RM gleicht nach links aus, RR macht leichten Druck',dur:2.6,
+     moves:{RL:[[6,16.5],[10,10.6]],RM:[[5,10.6]],RR:[[14.2,8.8]]}},
+    {text:'Pass von RR zu RL',dur:1.5,pass:['RR','RL']}
+  ],
+  /* Flüssige Version: Zeiten in Sekunden, Bewegungen und Pässe überlappen */
+  flow:{
+    dur:5.2,cues:[0,1.3,2.1,3.3],
+    moves:[
+      {id:'RM',t0:.3,t1:1.4,path:[[10,10.1]]},
+      {id:'RR',t0:1.2,t1:2.3,path:[[15,9.3]]},
+      {id:'RL',t0:1.2,t1:4.5,ease:'run',path:[[4.2,15.5],[10.5,15],[10.4,8.8]]},
+      {id:'RM',t0:2.0,t1:3.7,path:[[7.6,11.4],[5,10.6]]},
+      {id:'RR',t0:2.4,t1:3.7,path:[[14.0,8.7]]},
+      {id:'RR',t0:3.9,t1:4.8,path:[[14.6,9]]}
+    ],
+    passes:[
+      {from:'RL',to:'RM',t0:.25,t1:.85},
+      {from:'RM',to:'RR',t0:1.45,t1:2.05},
+      {from:'RR',to:'RL',t0:3.35,t1:3.95}
+    ]
+  }
+},{
+  name:'Leer links +',
+  /* Abwehr 6:0, Nummern 1–6 von links nach rechts (aus Sicht des Angriffs) */
+  start:{D1:[2.8,3.4],D2:[5.4,7.0],D3:[8.6,7.4],D4:[11.6,7.3],D5:[14.6,7.0],D6:[17.2,3.4],
+         LA:[1.2,1.6],RL:[4.6,10.2],RM:[10,11.2],RR:[15.4,10.2],RA:[18.8,1.6],KM:[7.0,6.3]},
+  ball:'RL',
+  steps:[
+    {text:'Pass von RL auf RM',dur:1.4,pass:['RL','RM']},
+    {text:'Pass von RM auf RR',dur:1.4,pass:['RM','RR']},
+    {text:'RL kommt hintenrum auf die Mitte, RM gleicht nach links aus',dur:2.4,
+     moves:{RL:[[6,16.5],[10,13.6]],RM:[[6.6,11.8],[2.8,11]]}},
+    {text:'Pass von RR auf RM',dur:1.5,pass:['RR','RM']},
+    {text:'RM macht Druck zwischen 1 und 2, RR läuft dem Ball nach',dur:2.2,
+     moves:{RM:[[2.8,8.4]],RR:[[12.5,10.4],[9,11]],D1:[[2.0,6.0]],D2:[[4.4,7.4]]}},
+    {text:'KM sperrt die 3 von außen, RR läuft in die Lücke, Pass von RM auf RR',dur:2.4,
+     moves:{KM:[[7.7,7.3]],D3:[[9.2,7.4]],RR:[[7.2,10.4],[6.2,8.4]]},pass:['RM','RR']},
+    {text:'RR schließt ab',dur:1.4,moves:{RR:[[6.2,7.6]]},pass:['RR',[10.9,-0.4]]}
+  ],
+  flow:{
+    dur:8.8,cues:[0,1.3,2.1,3.2,4.0,5.0,7.2],
+    moves:[
+      {id:'RM',t0:.3,t1:1.4,path:[[10,10.1]]},
+      {id:'RR',t0:1.2,t1:2.3,path:[[15,9.3]]},
+      {id:'RL',t0:1.2,t1:4.0,path:[[4.2,15.5],[9,16.2],[10,13.6]]},
+      {id:'RM',t0:2.0,t1:3.7,path:[[6.6,11.8],[2.8,11]]},
+      {id:'RM',t0:3.9,t1:5.3,ease:'run',path:[[2.8,8.4]]},
+      {id:'RR',t0:3.9,t1:7.2,ease:'run',path:[[12,10.6],[8.4,11.2],[6.2,8.4]]},
+      {id:'D2',t0:4.2,t1:5.2,path:[[4.4,7.4]]},
+      {id:'D1',t0:4.3,t1:5.3,path:[[2.0,6.0]]},
+      {id:'KM',t0:5.0,t1:6.0,path:[[7.7,7.3]]},
+      {id:'D3',t0:5.4,t1:6.3,path:[[9.2,7.4]]},
+      {id:'RR',t0:7.2,t1:7.6,path:[[6.2,7.6]]}
+    ],
+    passes:[
+      {from:'RL',to:'RM',t0:.25,t1:.85},
+      {from:'RM',to:'RR',t0:1.45,t1:2.05},
+      {from:'RR',to:'RM',t0:3.2,t1:4.1},
+      {from:'RM',to:'RR',t0:6.2,t1:6.75},
+      {from:'RR',to:[10.9,-0.4],t0:7.4,t1:7.8}
+    ]
+  }
+},{
+  name:'Lillet',
+  /* Einfache Überzahl: 6 Angreifer gegen 5 Abwehrspieler, Nummern 1–5 von links nach rechts */
+  start:{D1:[3.05,3.95],D2:[5.95,6.2],D3:[9.8,6.7],D4:[14.05,6.2],D5:[16.95,3.95],
+         LA:[1.2,1.6],RL:[4.4,11.6],RM:[10,11.2],RR:[15.4,10.2],RA:[18.8,1.6],KM:[12.5,6.1]},
+  ball:'RM',
+  steps:[
+    {text:'Pass von RM zu RL',dur:1.4,pass:['RM','RL']},
+    {text:'RM setzt sich an den Kreis ab (Richtung 2)',dur:1.8,moves:{RM:[[3.6,10.4],[4.4,4.8]]}},
+    {text:'Pass von RL auf RR, RM läuft vor der Abwehr Richtung Lücke 3/4, RR macht Druck zwischen 4 und 5',dur:2.6,
+     pass:['RL','RR'],moves:{RM:[[2.6,9.4],[8.4,8.5],[10.3,8.3]],RR:[[16.0,8.1]],D4:[[14.8,6.8]],D5:[[16.9,5.2]]}},
+    {text:'KM setzt die Sperre außen an der 3, Pass von RR auf RM',dur:2.0,
+     moves:{KM:[[11.3,6.6]],RM:[[12.2,8.3],[13.0,7.9]]},pass:['RR','RM']},
+    {text:'Abschluss RM zwischen 3 und 4',dur:1.4,moves:{RM:[[13.0,7.1]]},pass:['RM',[8.9,-0.4]]}
+  ],
+  flow:{
+    dur:6.4,cues:[0,0.8,2.0,3.6,4.9],
+    moves:[
+      {id:'RM',t0:.8,t1:2.4,path:[[3.6,10.4],[4.4,4.8]]},
+      {id:'RR',t0:1.8,t1:2.8,path:[[15.3,9.4]]},
+      {id:'RM',t0:2.7,t1:4.9,ease:'run',path:[[2.6,9.4],[11.8,8.7],[13.0,8.0]]},
+      {id:'RR',t0:2.9,t1:4.0,ease:'run',path:[[16.0,8.1]]},
+      {id:'D4',t0:3.0,t1:4.0,path:[[14.8,6.8]]},
+      {id:'D5',t0:3.1,t1:4.1,path:[[16.9,5.2]]},
+      {id:'KM',t0:3.6,t1:4.5,path:[[11.3,6.6]]},
+      {id:'RM',t0:4.9,t1:5.3,path:[[13.0,7.1]]}
+    ],
+    passes:[
+      {from:'RM',to:'RL',t0:.25,t1:.85},
+      {from:'RL',to:'RR',t0:2.0,t1:2.9},
+      {from:'RR',to:'RM',t0:4.0,t1:4.6},
+      {from:'RM',to:[8.9,-0.4],t0:5.1,t1:5.5}
+    ]
+  }
+},{
+  name:'Links',
+  /* Abwehr 6:0, Nummern 1–6 von links nach rechts */
+  start:{D1:[3.0,3.9],D2:[5.6,6.6],D3:[8.6,7.0],D4:[11.4,7.0],D5:[14.4,6.6],D6:[17.0,3.9],
+         LA:[1.2,1.6],RL:[4.6,10.8],RM:[10,11.4],RR:[15.4,10.4],RA:[18.8,1.6],KM:[7.1,6.2]},
+  ball:'RR',
+  steps:[
+    {text:'Pass von RR auf RM',dur:1.4,pass:['RR','RM']},
+    {text:'KM kommt aus der Abwehr raus und kreuzt hinter dem nach links laufenden RM Richtung Mitte (RM übergibt den Ball)',dur:2.6,
+     moves:{RM:[[8.6,10.6],[6.6,10.6]],KM:[[6.9,12.5],[7.6,13.6],[11.0,12.6]]},pass:['RM','KM']},
+    {text:'Pass von KM auf RR, RL gleicht auf die Mitte aus, RM gleicht nach links aus',dur:2.2,
+     pass:['KM','RR'],moves:{RL:[[6.2,15.0],[9.6,10.4]],RM:[[4.8,10.8]]}},
+    {text:'KM geht ungefähr Richtung 4, Pass von RR auf RL',dur:2.0,
+     moves:{KM:[[12.4,9.6],[12.9,6.2]]},pass:['RR','RL']}
+  ],
+  flow:{
+    dur:5.8,cues:[0,0.9,2.9,3.7],
+    moves:[
+      {id:'RM',t0:.6,t1:4.2,path:[[9.8,10.4],[7,10.3],[4.8,10.8]]},
+      {id:'KM',t0:.3,t1:2.9,ease:'run',path:[[6.9,12.5],[7.6,13.6],[11.0,12.6]]},
+      {id:'RL',t0:2.2,t1:4.9,ease:'run',path:[[6.2,15.0],[9.6,10.4]]},
+      {id:'RR',t0:2.8,t1:3.7,path:[[15.0,9.6]]},
+      {id:'KM',t0:3.6,t1:5.2,path:[[12.4,9.6],[12.9,6.2]]}
+    ],
+    passes:[
+      {from:'RR',to:'RM',t0:.25,t1:.9},
+      {from:'RM',to:'KM',t0:2.15,t1:2.45},
+      {from:'KM',to:'RR',t0:3.0,t1:3.7},
+      {from:'RR',to:'RL',t0:4.3,t1:4.85}
+    ]
+  }
+},{
+  name:'1 links',
+  /* Abwehr 6:0, Nummern 1–6 von links nach rechts; KM mittig zwischen 3 und 4 */
+  start:{D1:[3.0,3.9],D2:[5.6,6.6],D3:[8.3,7.0],D4:[11.7,7.0],D5:[14.4,6.6],D6:[17.0,3.9],
+         LA:[1.2,1.6],RL:[5.0,11.6],RM:[10,11.4],RR:[15.4,10.4],RA:[18.8,1.6],KM:[10,6.2]},
+  ball:'RA',
+  steps:[
+    {text:'Pass von RA auf RR, RM setzt sich in Bewegung Richtung LA',dur:1.5,
+     pass:['RA','RR'],moves:{RM:[[8.8,11.2],[7.6,10.7]]}},
+    {text:'Pass in den Lauf von RR auf RM',dur:1.5,pass:['RR','RM'],moves:{RM:[[6.2,10.4],[4.4,9.6]]}},
+    {text:'Kreuzung RM und LA mit Pass, RL gleicht verzögert mit Bogen auf die Mitte aus',dur:2.6,
+     pass:['RM','LA'],moves:{RM:[[2.8,8.6],[1.9,7.6]],LA:[[0.6,9.6],[1.6,11.4],[4.2,10.6]],RL:[[6.6,14.6],[9.8,11.0]]}},
+    {text:'Pass von LA auf RL',dur:1.5,pass:['LA','RL']}
+  ],
+  flow:{
+    dur:6.0,cues:[0,1.3,2.8,4.3],
+    moves:[
+      {id:'RR',t0:.3,t1:1.1,path:[[15.2,9.8]]},
+      {id:'RM',t0:.5,t1:3.4,ease:'run',path:[[8.6,11.0],[4.6,9.8],[1.9,7.6]]},
+      {id:'LA',t0:1.6,t1:3.9,ease:'run',path:[[0.6,9.6],[1.6,11.4],[4.2,10.6]]},
+      {id:'RL',t0:2.8,t1:5.3,ease:'run',path:[[6.6,14.6],[9.8,11.0]]}
+    ],
+    passes:[
+      {from:'RA',to:'RR',t0:.2,t1:.95},
+      {from:'RR',to:'RM',t0:1.4,t1:2.1},
+      {from:'RM',to:'LA',t0:3.0,t1:3.3},
+      {from:'LA',to:'RL',t0:4.4,t1:5.0}
+    ]
+  }
+},{
+  name:'1 + (links)',
+  /* Abwehr 6:0, Nummern 1–6 von links nach rechts; KM rechts auf Höhe des rechten Pfostens */
+  start:{D1:[3.0,3.9],D2:[5.4,6.5],D3:[7.4,7.0],D4:[10.6,7.0],D5:[13.4,6.9],D6:[16.5,4.2],
+         LA:[1.2,1.6],RL:[5.0,11.6],RM:[10,11.4],RR:[15.4,10.4],RA:[18.8,1.6],KM:[12.0,6.1]},
+  ball:'RA',
+  steps:[
+    {text:'Pass von RA auf RR, RM setzt sich in Bewegung Richtung LA',dur:1.5,
+     pass:['RA','RR'],moves:{RM:[[8.8,11.2],[7.6,10.7]]}},
+    {text:'Pass in den Lauf von RR auf RM',dur:1.5,pass:['RR','RM'],moves:{RM:[[6.2,10.4],[4.4,9.6]],RR:[[15.8,11.0]]}},
+    {text:'Kreuzung RM und LA mit Pass, RL zieht los Richtung RA',dur:2.4,
+     pass:['RM','LA'],moves:{RM:[[2.8,8.6],[1.9,7.6]],LA:[[0.6,9.6],[1.6,11.4],[4.2,10.6]],RL:[[6.6,11.0],[8.2,10.6]]}},
+    {text:'Pass von LA auf RL, RL zieht weiter Richtung RA, LA läuft an den Kreis (Höhe linker Pfosten), RM läuft auf den linken Flügel',dur:2.0,
+     pass:['LA','RL'],moves:{RL:[[12.0,9.8]],LA:[[9.0,10.4],[9.0,6.2]],RM:[[1.3,5.6],[1.0,2.6]]}},
+    {text:'Kreuzung RL und RA mit Pass, RR gleicht verzögert mit Bogen auf die Mitte aus',dur:2.6,
+     pass:['RL','RA'],moves:{RL:[[15.6,8.8],[17.2,7.6]],RA:[[19.6,9.4],[18.6,11.2],[15.6,10.8]],RR:[[13.8,14.8],[10.6,10.8]]}},
+    {text:'Pass von RA auf RR',dur:1.5,pass:['RA','RR'],moves:{RL:[[18.3,4.6]]}}
+  ],
+  flow:{
+    dur:9.4,cues:[0,1.3,2.8,4.2,5.9,7.6],
+    moves:[
+      {id:'RR',t0:.3,t1:1.1,path:[[15.2,9.8]]},
+      {id:'RM',t0:.5,t1:3.4,ease:'run',path:[[8.6,11.0],[4.6,9.8],[1.9,7.6]]},
+      {id:'LA',t0:1.6,t1:3.9,ease:'run',path:[[0.6,9.6],[1.6,11.4],[4.2,10.6]]},
+      {id:'RM',t0:3.4,t1:4.8,path:[[1.3,5.6],[1.0,2.6]]},
+      {id:'RR',t0:2.2,t1:3.2,path:[[15.8,11.0]]},
+      {id:'RL',t0:3.3,t1:6.8,ease:'run',path:[[7.6,10.6],[13.6,9.2],[17.2,7.6]]},
+      {id:'LA',t0:5.0,t1:6.6,path:[[9.0,10.4],[9.0,6.2]]},
+      {id:'RA',t0:5.2,t1:7.4,ease:'run',path:[[19.6,9.4],[18.6,11.2],[15.6,10.8]]},
+      {id:'RR',t0:6.2,t1:8.6,ease:'run',path:[[13.8,14.8],[10.6,10.8]]},
+      {id:'RL',t0:6.8,t1:7.9,path:[[18.3,4.6]]}
+    ],
+    passes:[
+      {from:'RA',to:'RR',t0:.2,t1:.95},
+      {from:'RR',to:'RM',t0:1.4,t1:2.1},
+      {from:'RM',to:'LA',t0:3.0,t1:3.3},
+      {from:'LA',to:'RL',t0:4.3,t1:5.0},
+      {from:'RL',to:'RA',t0:6.8,t1:7.1},
+      {from:'RA',to:'RR',t0:7.7,t1:8.4}
+    ]
+  }
+},{
+  name:'Aperol (links)',
+  /* Abwehr 6:0, Nummern 1–6 von links nach rechts; KM rechts innen an der 5 */
+  start:{D1:[3.0,3.9],D2:[5.6,6.6],D3:[8.2,7.0],D4:[11.0,7.0],D5:[14.4,6.6],D6:[17.0,3.9],
+         LA:[1.2,1.6],RL:[4.6,10.8],RM:[10,11.4],RR:[15.4,10.4],RA:[18.8,1.6],KM:[12.8,6.1]},
+  ball:'RR',
+  steps:[
+    {text:'Pass von RR auf RM',dur:1.4,pass:['RR','RM'],moves:{RM:[[10,10.6]]}},
+    {text:'Pass von RM auf RL in den Lauf, RL bewegt sich Richtung LA, RM zieht sich etwas zurück',dur:2.0,
+     pass:['RM','RL'],moves:{RL:[[4.0,10.2],[3.2,9.2],[2.4,7.8]],RM:[[10,12.0]]}},
+    {text:'Kreuzung von RL und LA mit Pass, RL geht auf den linken Flügel, LA läuft weiter Richtung Mitte am 9 m entlang',dur:2.2,
+     pass:['RL','LA'],moves:{LA:[[0.4,11.2],[2.8,12.2],[6.2,9.6]],RL:[[2.0,7.0]]}},
+    {text:'Pass von LA auf RM, RR läuft hinter der Mitte Richtung linke Halbposition',dur:2.4,
+     pass:['LA','RM'],moves:{RR:[[11,16.6],[5.6,11.2]],RL:[[1.0,2.6]],LA:[[8.0,9.4],[10,9.3]]}},
+    {text:'LA ist auf Höhe der Mitte bei 9 m angekommen, Pass von RM auf LA',dur:1.3,pass:['RM','LA']},
+    {text:'RR fordert den Ball von LA (klatschen), LA täuscht den Pass zu RR an, RM gleicht auf die rechte Halbposition aus (Richtung Lücke 5/6)',dur:2.0,
+     call:{id:'RR',text:'Ball!'},fake:['LA','RR'],moves:{RM:[[13,12.4],[15.8,10.6]]}},
+    {text:'Pass von LA auf RM',dur:1.3,pass:['LA','RM']},
+    {text:'RM macht Druck auf die Lücke 5/6, LA läuft verzögert Richtung Lücke 4/5, KM sperrt die 4 außen',dur:2.0,
+     moves:{RM:[[16.2,8.1]],D5:[[15.2,6.6]],D6:[[17.2,5.9]],KM:[[12.5,7.2]],LA:[[12.6,9.4],[14.0,8.3]]}},
+    {text:'Pass von RM auf LA',dur:1.2,pass:['RM','LA']},
+    {text:'Wurf LA',dur:1.3,moves:{LA:[[14.0,7.6]]},pass:['LA',[8.9,-0.4]]}
+  ],
+  flow:{
+    dur:11.4,cues:[0,1.2,2.8,3.9,5.7,6.3,7.5,8.3,9.4,10.0],
+    moves:[
+      {id:'RM',t0:.3,t1:1.1,path:[[10,10.6]]},
+      {id:'RL',t0:.9,t1:3.2,ease:'run',path:[[4.0,10.2],[3.2,9.2],[2.4,7.8]]},
+      {id:'RM',t0:1.4,t1:2.4,path:[[10,12.0]]},
+      {id:'LA',t0:1.8,t1:3.9,ease:'run',path:[[0.4,11.2],[2.8,12.2],[6.2,9.6]]},
+      {id:'RL',t0:3.3,t1:4.6,path:[[1.6,5.2],[1.0,2.6]]},
+      {id:'LA',t0:3.9,t1:6.0,ease:'lin',path:[[8.0,9.4],[10,9.3]]},
+      {id:'RR',t0:4.0,t1:6.6,ease:'run',path:[[11,16.6],[5.6,11.2]]},
+      {id:'RM',t0:6.3,t1:7.9,ease:'run',path:[[13,12.4],[15.8,10.6]]},
+      {id:'RM',t0:8.2,t1:9.4,ease:'run',path:[[16.2,8.1]]},
+      {id:'LA',t0:8.4,t1:10.0,ease:'run',path:[[12.6,9.4],[14.0,8.3]]},
+      {id:'D5',t0:8.5,t1:9.4,path:[[15.2,6.6]]},
+      {id:'D6',t0:8.6,t1:9.5,path:[[17.2,5.9]]},
+      {id:'KM',t0:8.6,t1:9.4,path:[[12.5,7.2]]},
+      {id:'LA',t0:10.0,t1:10.4,path:[[14.0,7.6]]}
+    ],
+    passes:[
+      {from:'RR',to:'RM',t0:.2,t1:.85},
+      {from:'RM',to:'RL',t0:1.3,t1:2.0},
+      {from:'RL',to:'LA',t0:3.0,t1:3.3},
+      {from:'LA',to:'RM',t0:4.1,t1:4.7},
+      {from:'RM',to:'LA',t0:5.8,t1:6.25},
+      {from:'LA',to:'RM',t0:7.6,t1:8.3},
+      {from:'RM',to:'LA',t0:9.4,t1:9.95},
+      {from:'LA',to:[8.9,-0.4],t0:10.2,t1:10.6}
+    ],
+    fakes:[{from:'LA',to:'RR',t0:6.8,t1:7.3}],
+    calls:[{id:'RR',text:'Ball!',t0:6.4,t1:7.4}]
+  }
+},{
+  name:'Schnelle Mitte (links)',
+  deep:true,
+  /* Anwurf von der Mitte; die Abwehr läuft zurück in eine offensive 6:0 (Nummern 1–6 von links nach rechts) */
+  start:{D1:[4.2,9.0],D2:[6.6,11.6],D3:[8.6,13.6],D4:[12.4,13.4],D5:[14.6,11.2],D6:[16.6,8.6],
+         LA:[2.2,21.6],RL:[5.6,22.4],RM:[10,23.6],RR:[14.4,22.4],RA:[17.8,21.6],KM:[10,20]},
+  ball:'KM',
+  steps:[
+    {text:'KM spielt den Anwurf auf RL',dur:2.0,pass:['KM','RL'],
+     moves:{RL:[[6.6,17.4]],LA:[[0.8,8]],RA:[[19.2,8]],D1:[[2.4,4.8]],D2:[[5.2,7.5]],D3:[[8.4,8.0]],D4:[[11.6,8.0]],D5:[[14.8,7.5]],D6:[[17.6,4.8]]}},
+    {text:'RL zieht prellend zur Mitte, RR läuft dahinter in dieselbe Richtung, RM gleicht nach links aus',dur:2.6,dribble:true,
+     moves:{RL:[[8.0,13.6],[10.0,12.4]],RR:[[14.0,17],[13.2,14.8]],RM:[[6,17],[4.6,11.2]],KM:[[7.0,13.0],[6.8,6.4]],LA:[[0.8,1.6]],RA:[[19.2,1.6]]}},
+    {text:'Kreuzung RL und RR mit Pass, RR geht mit Ball geradeaus Richtung Tor, RA läuft vom Flügel ein (zwischen 4 und 5)',dur:2.2,pass:['RL','RR'],moves:{RL:[[14.2,11.6]],RR:[[10.8,15.0],[9.8,9.4]],RA:[[16.9,3.1],[15.1,5.1],[13.3,6.6]]}}
+  ],
+  flow:{
+    dur:6.2,cues:[0,1.2,3.4],
+    moves:[
+      {id:'RL',t0:0,t1:4.8,ease:'run',path:[[6.0,16.0],[9.0,12.2],[14.2,11.6]]},
+      {id:'LA',t0:.2,t1:3.8,ease:'run',path:[[0.6,12],[0.8,1.6]]},
+      {id:'RA',t0:.2,t1:3.8,ease:'run',path:[[19.4,12],[19.2,1.6]]},
+      {id:'D1',t0:0,t1:2.4,path:[[2.4,4.8]]},
+      {id:'D2',t0:0,t1:2.6,path:[[5.2,7.5]]},
+      {id:'D3',t0:0,t1:2.8,path:[[8.4,8.0]]},
+      {id:'D4',t0:0,t1:2.8,path:[[11.6,8.0]]},
+      {id:'D5',t0:0,t1:2.6,path:[[14.8,7.5]]},
+      {id:'D6',t0:0,t1:2.4,path:[[17.6,4.8]]},
+      {id:'RR',t0:.3,t1:3.75,ease:'run',path:[[14.2,16.6],[12.6,14.8],[10.8,14.8]]},
+      {id:'RR',t0:3.75,t1:5.2,ease:'lin',path:[[9.8,9.4]]},
+      {id:'RM',t0:.6,t1:4.2,ease:'run',path:[[6,17],[4.6,11.2]]},
+      {id:'KM',t0:1.0,t1:4.0,path:[[7.0,13.0],[6.8,6.4]]},
+      {id:'RA',t0:3.9,t1:5.4,path:[[16.9,3.1],[15.1,5.1],[13.3,6.6]]}
+    ],
+    passes:[
+      {from:'KM',to:'RL',t0:.2,t1:.85},
+      {from:'RL',to:'RR',t0:3.5,t1:3.8}
+    ],
+    dribbles:[{id:'RL',t0:1.2,t1:3.5},{id:'RR',t0:3.8,t1:5.2}]
+  }
+},{
+  name:'Shot',
+  deep:true,
+  /* Anwurf von der Mitte; die Abwehr läuft zurück in eine 6:0 (Nummern 1–6 von links nach rechts) */
+  start:{D1:[4.2,9.0],D2:[6.6,11.6],D3:[8.6,13.6],D4:[12.4,13.4],D5:[14.6,11.2],D6:[16.6,8.6],
+         LA:[2.2,21.6],RL:[5.6,22.4],RM:[11.6,23.0],RR:[14.4,22.4],RA:[17.8,21.6],KM:[10,20]},
+  ball:'KM',
+  steps:[
+    {text:'KM spielt den Anwurf auf RM',dur:1.8,pass:['KM','RM'],
+     moves:{RM:[[11.8,19.2]],RL:[[5.0,16.4]],LA:[[0.8,8]],RA:[[19.2,8]],D1:[[3.0,3.9]],D2:[[5.6,6.6]],D3:[[8.4,7.0]],D4:[[11.6,7.0]],D5:[[14.4,6.6]],D6:[[17.0,3.9]]}},
+    {text:'RM läuft prellend Richtung Halbrechts',dur:2.2,dribble:true,
+     moves:{RM:[[11.0,16.2],[12.6,13.4]],RR:[[16.4,18.4],[15.4,14.4]],KM:[[9.0,14],[10,6.2]],RL:[[4.8,11.2]],LA:[[0.8,1.6]],RA:[[19.2,1.6]]}},
+    {text:'Kreuzung RM und RR (spätestens auf 12 m)',dur:1.4,pass:['RM','RR'],
+     moves:{RM:[[13.8,11.0]],RR:[[14.4,14.2],[12.4,12.2]]}},
+    {text:'Beide laufen weiter Richtung Tor, sofort Rückpass von RR auf RM',dur:1.4,pass:['RR','RM'],
+     moves:{RM:[[13.0,8.6]],RR:[[10.8,9.4]]}},
+    {text:'RM schließt zwischen 4 und 5 ab',dur:1.3,moves:{RM:[[13.0,7.9]]},pass:['RM',[8.9,-0.4]]}
+  ],
+  flow:{
+    dur:6.2,cues:[0,0.8,3.0,3.9,5.0],
+    moves:[
+      {id:'RM',t0:0,t1:3.0,ease:'run',path:[[12.0,18.6],[12.0,15.2],[12.6,13.4]]},
+      {id:'RM',t0:3.0,t1:3.9,ease:'lin',path:[[13.8,11.0]]},
+      {id:'RM',t0:3.9,t1:4.9,ease:'lin',path:[[13.0,8.6]]},
+      {id:'RM',t0:5.0,t1:5.4,path:[[13.0,7.9]]},
+      {id:'RR',t0:.3,t1:3.0,ease:'run',path:[[16.4,18.4],[16.2,15.6],[15.4,14.4]]},
+      {id:'RR',t0:3.0,t1:3.9,ease:'lin',path:[[14.4,14.2],[12.4,12.2]]},
+      {id:'RR',t0:3.9,t1:4.9,ease:'lin',path:[[10.8,9.4]]},
+      {id:'RL',t0:.4,t1:3.6,ease:'run',path:[[4.8,11.2]]},
+      {id:'LA',t0:.2,t1:3.8,ease:'run',path:[[0.6,12],[0.8,1.6]]},
+      {id:'RA',t0:.2,t1:3.8,ease:'run',path:[[19.4,12],[19.2,1.6]]},
+      {id:'D1',t0:0,t1:2.4,path:[[3.0,3.9]]},
+      {id:'D2',t0:0,t1:2.6,path:[[5.6,6.6]]},
+      {id:'D3',t0:0,t1:2.8,path:[[8.4,7.0]]},
+      {id:'D4',t0:0,t1:2.8,path:[[11.6,7.0]]},
+      {id:'D5',t0:0,t1:2.6,path:[[14.4,6.6]]},
+      {id:'D6',t0:0,t1:2.4,path:[[17.0,3.9]]},
+      {id:'KM',t0:.8,t1:4.0,path:[[9.0,14],[10,6.2]]}
+    ],
+    passes:[
+      {from:'KM',to:'RM',t0:.2,t1:.8},
+      {from:'RM',to:'RR',t0:3.3,t1:3.6},
+      {from:'RR',to:'RM',t0:4.0,t1:4.4},
+      {from:'RM',to:[8.9,-0.4],t0:5.1,t1:5.5}
+    ],
+    dribbles:[{id:'RM',t0:.8,t1:3.3}]
+  }
+}];
+const isDef=id=>/^D\d$/.test(id);
+/* Spiegeln nach rechts: x → 20 − x, Positionen und Abwehrnummern tauschen */
+{
+  const SW={LA:'RA',RA:'LA',RL:'RR',RR:'RL',D1:'D6',D6:'D1',D2:'D5',D5:'D2',D3:'D4',D4:'D3'};
+  const id=x=>SW[x]||x,pt=q=>[+(20-q[0]).toFixed(2),q[1]],tg=x=>Array.isArray(x)?pt(x):id(x);
+  const side=s=>s.replace(/[Ll]ink|[Rr]echt/g,w=>({link:'recht',Link:'Recht',recht:'link',Recht:'Link'})[w]);
+  const txt=s=>side(s)
+    .replace(/\b(LA|RA|RL|RR)\b/g,m=>SW[m])
+    .replace(/zwischen ([1-6]) und ([1-6])|\b([1-6])\/([1-6])\b|(^|[^\d\/])([1-6])(?![\d\/]| ?m\b)/g,(m,a,b,c,d,p,n)=>
+      a?'zwischen '+[7-a,7-b].sort().join(' und '):c?[7-c,7-d].sort().join('/'):p+(7-n));
+  const obj=(o,f)=>{const r={};for(const k in o)r[id(k)]=f(o[k]);return r},paths=p=>p.map(pt);
+  const mirror=(P,name)=>({...P,name,ball:id(P.ball),start:obj(P.start,pt),
+    steps:P.steps.map(s=>({...s,text:txt(s.text),moves:s.moves&&obj(s.moves,paths),pass:s.pass&&s.pass.map(tg),
+      fake:s.fake&&s.fake.map(id),call:s.call&&{...s.call,id:id(s.call.id)}})),
+    flow:P.flow&&{...P.flow,moves:P.flow.moves.map(m=>({...m,id:id(m.id),path:m.path.map(pt)})),
+      passes:P.flow.passes.map(p=>({...p,from:id(p.from),to:tg(p.to)})),
+      fakes:P.flow.fakes&&P.flow.fakes.map(f=>({...f,from:id(f.from),to:id(f.to)})),
+      calls:P.flow.calls&&P.flow.calls.map(c=>({...c,id:id(c.id)})),
+      dribbles:P.flow.dribbles&&P.flow.dribbles.map(d=>({...d,id:id(d.id)}))}});
+  const RIGHT={'Leer links':'Leer rechts','Leer links +':'Leer rechts +','Links':'Rechts','1 links':'1 rechts',
+    '1 + (links)':'1 + (rechts)','Aperol (links)':'Aperol (rechts)','Schnelle Mitte (links)':'Schnelle Mitte (rechts)'};
+  for(let i=PLAYS.length-1;i>=0;i--){const n=RIGHT[PLAYS[i].name];if(n)PLAYS.splice(i+1,0,mirror(PLAYS[i],n))}
+}
+
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg'),$=id=>document.getElementById(id);
+const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const OFF=[.62,-.62],hand=q=>[q[0]+OFF[0],q[1]+OFF[1]];
+
+function court(deep){
+  svg.innerHTML='';svg.setAttribute('viewBox',deep?'-1.5 -2.5 23 28':'-1.5 -2.5 23 23.5');
+  const d=el('defs',{});
+  const cp=el('clipPath',{id:'f'},d);el('rect',{x:0,y:0,width:20,height:20},cp);
+  const m=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:4,markerHeight:4,orient:'auto-start-reverse'},d);
+  el('path',{d:'M0 0L10 5L0 10z',fill:'#fff'},m);
+  const mb=el('marker',{id:'ab',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:4,markerHeight:4,orient:'auto-start-reverse'},d);
+  el('path',{d:'M0 0L10 5L0 10z',fill:'#ffd23f'},mb);
+  el('rect',{x:0,y:0,width:20,height:deep?26:20,fill:'#1d5c8c'});
+  el('path',{d:'M2.5 0A6 6 0 0 0 8.5 6L11.5 6A6 6 0 0 0 17.5 0Z',fill:'#f0a43a'});
+  const ln={fill:'none',stroke:'#fff','stroke-width':.12};
+  el('path',{d:'M2.5 0A6 6 0 0 0 8.5 6L11.5 6A6 6 0 0 0 17.5 0',...ln});
+  el('path',{d:'M-0.5 0A9 9 0 0 0 8.5 9L11.5 9A9 9 0 0 0 20.5 0','clip-path':'url(#f)',...ln,'stroke-dasharray':'.45 .35'});
+  el('line',{x1:9.5,y1:7,x2:10.5,y2:7,...ln});
+  el('line',{x1:9.85,y1:4,x2:10.15,y2:4,...ln});
+  el('rect',{x:0,y:0,width:20,height:20,...ln});
+  el('rect',{x:8.5,y:-1,width:3,height:1,fill:'none',stroke:'#fff','stroke-width':.15});
+  el('path',{d:'M8.5 -1H11.5V0',fill:'none',stroke:'#e5484d','stroke-width':.15,'stroke-dasharray':'.3 .3'});
+  el('text',{x:10,y:-1.5,'text-anchor':'middle','font-size':.8,fill:'#a9bccb','font-family':'Barlow'}).textContent='Tor';
+  if(deep){el('path',{d:'M0 20V26M20 20V26',...ln});el('circle',{cx:10,cy:20,r:2,...ln,'stroke-dasharray':'.3 .25'});
+    el('text',{x:19.7,y:19.6,'text-anchor':'end','font-size':.7,fill:'#a9bccb','font-family':'Barlow'}).textContent='Mittellinie'}
+  else el('text',{x:10,y:20.9,'text-anchor':'middle','font-size':.7,fill:'#a9bccb','font-family':'Barlow'}).textContent='Mittellinie';
+}
+
+const smooth=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;
+const run=(u,a=.3)=>{const v=1/(1-a/2);return u<a?v*u*u/(2*a):v*(u-a/2)};
+function curve(s,path,t){
+  if(!path)return s;
+  if(path.length===1){const e=path[0];return[s[0]+(e[0]-s[0])*t,s[1]+(e[1]-s[1])*t]}
+  if(path.length===2){const[c,e]=path,u=1-t;return[u*u*s[0]+2*u*t*c[0]+t*t*e[0],u*u*s[1]+2*u*t*c[1]+t*t*e[1]]}
+  const[c1,c2,e]=path,u=1-t,k=[u*u*u,3*u*u*t,3*u*t*t,t*t*t];
+  return[0,1].map(i=>k[0]*s[i]+k[1]*c1[i]+k[2]*c2[i]+k[3]*e[i]);
+}
+
+let P,poses,holders,trails,dots={},ballEl,callEl,callBg,callTxt,mode='flow',flowMoves;
+let step=0,prog=0,T=0,playing=false,speed=1,last=0,pauseLeft=0,lastTrail=-1,once=false;
+
+function load(i){
+  P=PLAYS[i];$('title').textContent=P.name;
+  poses=[{...P.start}];holders=[P.ball];
+  P.steps.forEach((s,k)=>{const n={...poses[k]};for(const id in s.moves||{}){const m=s.moves[id];n[id]=m[m.length-1]}poses.push(n);holders.push(s.pass?s.pass[1]:holders[k])});
+  /* Startpunkte der flüssigen Bewegungen vorberechnen */
+  flowMoves=[];
+  if(P.flow){const at={...P.start};[...P.flow.moves].sort((a,b)=>a.t0-b.t0).forEach(m=>{flowMoves.push({...m,s:at[m.id]});at[m.id]=m.path[m.path.length-1]})}
+  court(P.deep);lastTrail=-1;
+  trails=el('g',{});
+  dots={};
+  const ids=Object.keys(P.start).sort((a,b)=>isDef(b)-isDef(a));
+  for(const id of ids){
+    const g=el('g',{}),d=isDef(id);
+    el('circle',{r:d?.75:.82,fill:d?'#0c1f30':'#e5484d',stroke:d?'#a9bccb':'#fff','stroke-width':.12},g);
+    el('text',{y:d?.26:.27,'text-anchor':'middle','font-size':d?.75:.7,'font-weight':700,fill:'#fff','font-family':'Barlow Condensed'},g).textContent=d?id.slice(1):id;
+    dots[id]=g;
+  }
+  ballEl=el('circle',{r:.45,fill:'#ffd23f',stroke:'#1b1b1b','stroke-width':.08});
+  callEl=el('g',{visibility:'hidden'});callBg=el('rect',{x:-1.5,y:-.6,width:3,height:1.1,rx:.5,fill:'#fff'},callEl);
+  callTxt=el('text',{y:.2,'text-anchor':'middle','font-size':.7,'font-weight':700,fill:'#0f2a3f','font-family':'Barlow'},callEl);
+  $('steps').innerHTML=P.steps.map((s,k)=>`<li><button data-k="${k}"><i>${k+1}</i><span>${s.text}</span></button></li>`).join('');
+  $('mFlow').disabled=!P.flow;if(!P.flow)mode='steps';
+  reset();
+}
+function reset(){playing=false;step=0;prog=0;T=0;lastTrail=-1;draw()}
+
+/* ---- flüssig ---- */
+function flowPos(id,t){
+  let p=P.start[id];
+  for(const m of flowMoves){if(m.id!==id||t<m.t0)continue;
+    const u=Math.min(1,(t-m.t0)/(m.t1-m.t0));p=curve(m.s,m.path,m.ease==='run'?run(u):m.ease==='lin'?u:smooth(u))}
+  return p;
+}
+function flowBall(t){
+  let h=P.ball;
+  for(const p of P.flow.passes){
+    if(t>=p.t1){h=p.to;continue}
+    if(t>=p.t0){const a=hand(flowPos(p.from,p.t0)),e=Array.isArray(p.to)?p.to:hand(flowPos(p.to,p.t1)),u=(t-p.t0)/(p.t1-p.t0),k=1-(1-u)**1.6;
+      return[a[0]+(e[0]-a[0])*k,a[1]+(e[1]-a[1])*k]}
+  }
+  if(Array.isArray(h))return h;
+  const f=(P.flow.fakes||[]).find(f=>f.from===h&&t>=f.t0&&t<f.t1);
+  return fake(hand(flowPos(h,t)),f&&flowPos(f.to,t),f?(t-f.t0)/(f.t1-f.t0):0);
+}
+/* Passtäuschung: Ball geht kurz Richtung Ziel und zurück */
+function fake(b,to,u){if(!to)return b;const dx=to[0]-b[0],dy=to[1]-b[1],l=Math.hypot(dx,dy)||1,s=1.1*Math.sin(Math.PI*u);return[b[0]+dx/l*s,b[1]+dy/l*s]}
+function showCall(c,pos){if(!c){callEl.setAttribute('visibility','hidden');return}
+  const q=pos(c.id);callEl.setAttribute('visibility','visible');callEl.setAttribute('transform',`translate(${q[0]},${q[1]-1.6})`);callTxt.textContent=c.text;
+  const w=callTxt.getComputedTextLength?callTxt.getComputedTextLength()+.8:3;callBg.setAttribute('x',-w/2);callBg.setAttribute('width',w)}
+function inPass(t){return P.flow.passes.some(p=>t>=p.t0&&t<p.t1)}
+function cueIndex(t){const c=P.flow.cues;let i=0;while(i+1<c.length&&t>=c[i+1])i++;return i}
+
+/* ---- Schritte ---- */
+function stepPos(id,k,t){const s=P.steps[k],b=poses[k];return s?curve(b[id],s.moves&&s.moves[id],t):b[id]}
+function drawTrails(k){
+  trails.innerHTML='';const s=P.steps[k];if(mode!=='steps'||!s)return;const b=poses[k];
+  for(const id in s.moves||{}){
+    const m=s.moves[id],a=b[id],e=m[m.length-1];
+    const d=m.length===1?`M${a}L${e}`:`M${a}Q${m[0]} ${e}`;
+    el('path',{d,fill:'none',stroke:'#fff','stroke-width':.14,'stroke-dasharray':'.5 .35',opacity:.75,'marker-end':'url(#ar)'},trails);
+  }
+  if(s.pass){const a=b[s.pass[0]],e=Array.isArray(s.pass[1])?s.pass[1]:poses[k+1][s.pass[1]];
+    el('line',{x1:a[0],y1:a[1],x2:e[0],y2:e[1],stroke:'#ffd23f','stroke-width':.16,'stroke-dasharray':'.05 .4','stroke-linecap':'round',opacity:.9,'marker-end':'url(#ab)'},trails);}
+}
+
+function draw(){
+  const N=P.steps.length;let k,bp,done;
+  if(mode==='flow'){
+    for(const id in dots){const q=flowPos(id,T);dots[id].setAttribute('transform',`translate(${q})`)}
+    bp=flowBall(T);done=T>=P.flow.dur;k=done?N:cueIndex(T);
+    showCall((P.flow.calls||[]).find(c=>T>=c.t0&&T<c.t1),id=>flowPos(id,T));
+    $('scrub').value=Math.round(T/P.flow.dur*1000);
+  }else{
+    k=step;const t=smooth(Math.min(prog,1)),s=P.steps[k];done=k>=N;
+    if(lastTrail!==k){drawTrails(k);lastTrail=k}
+    const cur={};for(const id in dots){cur[id]=stepPos(id,k,t);dots[id].setAttribute('transform',`translate(${cur[id]})`)}
+    if(s&&s.pass){const a=hand(cur[s.pass[0]]),e=Array.isArray(s.pass[1])?s.pass[1]:hand(cur[s.pass[1]]);bp=[a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t]}
+    else{const h=holders[k];bp=Array.isArray(h)?h:fake(hand(cur[h]),s&&s.fake&&s.fake[0]===h&&cur[s.fake[1]],t)}
+    showCall(s&&s.call,id=>cur[id]);
+  }
+  ballEl.setAttribute('cx',bp[0]);ballEl.setAttribute('cy',bp[1]);
+  const dr=mode==='flow'?(P.flow.dribbles||[]).some(d=>T>=d.t0&&T<d.t1&&!inPass(T)):(P.steps[k]&&P.steps[k].dribble&&!P.steps[k].pass);
+  ballEl.setAttribute('r',dr?.3+.17*Math.abs(Math.sin(performance.now()/160)):.45);
+  $('num').textContent=done?'✓':k+1;
+  $('txt').textContent=done?(Array.isArray(holders[N])?'Spielzug fertig – Abschluss':'Spielzug fertig – Ball bei '+holders[N]):P.steps[k].text;
+  document.querySelectorAll('#steps button').forEach((b,i)=>{b.className=i===k?'on':i<k?'done':''});
+  $('toggle').textContent=playing?'⏸ Pause':(done?'▶ Nochmal':'▶ Play');
+  $('toggle').setAttribute('aria-label',playing?'Pause':'Abspielen');
+  $('prev').disabled=mode==='flow'?T===0:(k===0&&prog===0);$('next').disabled=done;
+  $('scrub').hidden=mode!=='flow';$('key').hidden=mode==='flow';
+  $('mFlow').setAttribute('aria-pressed',mode==='flow');$('mStep').setAttribute('aria-pressed',mode==='steps');
+}
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let stopAt=null;
+function tick(now){
+  if(!playing)return;
+  const dt=Math.min((now-last)/1000,.1)*speed;last=now;
+  if(mode==='flow'){
+    T=reduce?P.flow.dur:Math.min(P.flow.dur,T+dt);
+    if(stopAt!=null&&T>=stopAt){T=stopAt;stopAt=null;playing=false}
+    if(T>=P.flow.dur)playing=false;
+  }else if(pauseLeft>0){pauseLeft-=dt}
+  else{const s=P.steps[step];prog+=reduce?1:dt/s.dur;
+    if(prog>=1){prog=0;step++;pauseLeft=.45;if(step>=P.steps.length||once){playing=false;once=false}}}
+  draw();if(playing)requestAnimationFrame(tick);
+}
+function play(single){
+  if(mode==='flow'){if(T>=P.flow.dur)T=0}else if(step>=P.steps.length){step=0;prog=0}
+  playing=true;once=!!single;last=performance.now();pauseLeft=0;requestAnimationFrame(tick);
+}
+function stop(){playing=false;stopAt=null;draw()}
+function setMode(m){mode=m;reset()}
+
+$('mFlow').onclick=()=>setMode('flow');
+$('mStep').onclick=()=>setMode('steps');
+$('toggle').onclick=()=>playing?stop():(stopAt=null,play());
+$('restart').onclick=reset;
+$('next').onclick=()=>{
+  if(mode==='flow'){const c=P.flow.cues,i=cueIndex(T);stopAt=i+1<c.length?c[i+1]:P.flow.dur;if(T>=stopAt-.01)stopAt=P.flow.dur;play();return}
+  playing=false;if(prog>0){step++;prog=0;draw()}else{draw();play(true)}
+};
+$('prev').onclick=()=>{
+  playing=false;stopAt=null;
+  if(mode==='flow'){const c=P.flow.cues;let i=T>=P.flow.dur?c.length-1:cueIndex(T);if(T-c[i]<.15&&i>0)i--;T=c[i];draw();return}
+  if(prog>0)prog=0;else if(step>0)step--;draw();
+};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k;stopAt=null;
+  if(mode==='flow'){playing=false;T=P.flow.cues[k];play();return}
+  playing=false;step=k;prog=0;draw();play(true)};
+$('scrub').oninput=e=>{playing=false;stopAt=null;T=e.target.value/1000*P.flow.dur;draw()};
+document.querySelectorAll('.speed button').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('.speed button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('play').innerHTML=PLAYS.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
+$('play').onchange=e=>load(+e.target.value);
+addEventListener('keydown',e=>{if(/SELECT|INPUT/.test(e.target.tagName))return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click();if(e.key===' '){e.preventDefault();$('toggle').click()}});
+load(0);
+}
+</script>
+</body>
+</html>
